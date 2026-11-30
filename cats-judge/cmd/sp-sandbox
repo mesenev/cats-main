@@ -91,6 +91,7 @@ my @bwrap_opts = (
     '--dev', '/dev',
     '--proc', '/proc',
     '--tmpfs', '/tmp', '--chmod', '1777', '/tmp',
+    '--setenv', 'PYTHONPYCACHEPREFIX', '/tmp/cats-pycache',
     (-d '/var/tmp' ? ('--tmpfs', '/var/tmp', '--chmod', '1777', '/var/tmp') : ()),
     (-d '/dev/shm' ? ('--chmod', '1777', '/dev/shm') : ()),
     (map { -d $_ ? ('--tmpfs', $_) : () } @hidden_dirs),

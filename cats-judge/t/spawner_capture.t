@@ -4,7 +4,7 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use FindBin;
-use Test::More tests => 26;
+use Test::More tests => 29;
 
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib');
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib', 'cats-problem');
@@ -126,6 +126,31 @@ SKIP: {
     ]);
     $spawner->run({ active_connections => 0 }, $program);
     like join('', @{$spawner->stdout_lines}), qr/mbind=ok/, 'seccomp permits mbind';
+}
+
+SKIP: {
+    my $python = '/opt/python3.15/bin/python3.15';
+    skip 'unprivileged Python compilation requires root and Python 3.15', 3
+        if $^O eq 'MSWin32' || $> != 0 || !-x $python;
+    chmod 0755, $dir or die $!;
+    chmod 01777, $run_dir or die $!;
+    my $cache = File::Spec->catdir($run_dir, '__pycache__');
+    mkdir $cache or die $!;
+    my $source = File::Spec->catfile($run_dir, 'unprivileged-compile.py');
+    $fu->write_to_file($source, "print('ok')\n") or die;
+    my ($spawner) = make_spawner;
+    my $program = CATS::Spawner::Program->new("{$python}", [
+        '-m', 'py_compile', 'unprivileged-compile.py',
+    ]);
+    my $report = $spawner->run({
+        user => { name => 'nobody', password => undef }, active_connections => 0,
+    }, $program);
+    is $report->items->[0]->{terminate_reason}, $TR_OK,
+        'unprivileged compilation stays inside resource limits';
+    is $report->items->[0]->{exit_code}, 0,
+        'root-owned source cache does not break unprivileged compilation';
+    is_deeply [glob File::Spec->catfile($cache, '*')], [],
+        'bytecode is redirected out of the source cache';
 }
 
 SKIP: {
