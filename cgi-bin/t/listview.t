@@ -3,7 +3,7 @@ use warnings;
 
 use File::Spec;
 use FindBin;
-use Test::More tests => 10;
+use Test::More tests => 18;
 
 use lib File::Spec->catdir($FindBin::Bin);
 use lib File::Spec->catdir($FindBin::Bin, '..');
@@ -32,15 +32,15 @@ my $web = CATS::Web::Mockup->new;
     $lv->attach(sub { $i < @$raw ? (v => $raw->[$i++]) : () });
     is_deeply $t->get_params->{test}, [ { v => 5 }, { v => 6 }, { v => 7 } ], 'simple';
 
-    is $lv->order_by, 'ORDER BY colA ASC', 'order_by';
-    is $lv->order_by('x'), 'ORDER BY x, colA ASC', 'order_by pre_sort';
+    is $lv->order_by, ' ORDER BY colA ASC', 'order_by';
+    is $lv->order_by('x'), ' ORDER BY x, colA ASC', 'order_by pre_sort';
     $lv->settings->{sort_dir} = 1;
-    is $lv->order_by, 'ORDER BY colA DESC', 'order_by desc';
+    is $lv->order_by, ' ORDER BY colA DESC', 'order_by desc';
     $lv->settings->{sort_by} = 1;
-    is $lv->order_by, 'ORDER BY 1 DESC, 2 DESC', 'order_by multi desc';
+    is $lv->order_by, ' ORDER BY 1 DESC, 2 DESC', 'order_by multi desc';
     $lv->settings->{sort_by} = 99;
     is $lv->order_by, '', 'order_by none';
-    is $lv->order_by('y'), 'ORDER BY y', 'order_by pre_sort only';
+    is $lv->order_by('y'), ' ORDER BY y', 'order_by pre_sort only';
 }
 
 {
@@ -52,6 +52,34 @@ my $web = CATS::Web::Mockup->new;
     $lv->attach(sub { $i < @$raw ? (x => $raw->[$i++]) : () });
     is_deeply $t->get_params->{test}, [ map +{ x => $_ }, 1, 3, 4, 5, 7 ], 'post_sort';
     is $lv->order_by, '', 'post_sort order_by';
+}
+
+{
+    local $CATS::ListView::settings = { test => { search => '' } };
+    my $lv = CATS::ListView->new(web => $web, name => 'test', url => 'localhost');
+    $lv->qb->define_enums({ contest_id => { this => 42 } });
+    $lv->add_default_search(contest_id => 'this');
+    is $lv->settings->{search}, 'contest_id=this', 'default search on empty settings';
+    is_deeply $lv->qb->search_values('contest_id'), [ 42 ], 'default search enum';
+    $lv->add_default_search(contest_id => 'this');
+    is $lv->settings->{search}, 'contest_id=this', 'default search is idempotent';
+}
+
+{
+    local $CATS::ListView::settings = { test => { search => 'state=OK', page => 4 } };
+    my $lv = CATS::ListView->new(web => $web, name => 'test', url => 'localhost');
+    $lv->add_default_search(contest_id => 'this');
+    is $lv->settings->{search}, 'state=OK,contest_id=this', 'default search preserves settings';
+    is $lv->settings->{page}, 0, 'default search resets the page';
+    is_deeply $lv->qb->search_values('state'), [ 'OK' ], 'restored search remains parsed';
+}
+
+{
+    local $CATS::ListView::settings = { test => { search => 'contest_id=other,state=OK' } };
+    my $lv = CATS::ListView->new(web => $web, name => 'test', url => 'localhost');
+    $lv->add_default_search(contest_id => 'this');
+    is $lv->settings->{search}, 'contest_id=other,state=OK', 'existing contest search is preserved';
+    is_deeply $lv->qb->search_values('contest_id'), [ 'other' ], 'existing contest value is preserved';
 }
 
 1;

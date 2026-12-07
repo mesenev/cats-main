@@ -61,6 +61,12 @@ sub _get_settings {
     $s;
 }
 
+sub _default_contest_search {
+    my ($p, $lv) = @_;
+    $lv->add_default_search(contest_id => 'this')
+        if $is_root && !defined $p->{search};
+}
+
 sub _init_console_template {
     my ($p, $template_name) = @_;
     my $se = $p->{se} ? "_$p->{se}" : '';
@@ -135,6 +141,7 @@ sub _console_content {
         { caption => res_str(671), col => 'Ip' },
     ]);
     CATS::Console::console_searches($lv);
+    _default_contest_search($p, $lv);
 
     my $max_points_cond = $contest->{rules} ? ' AND R.points = CP.max_points' : '';
     my $solved = $contest->{show_all_for_solved} && $uid && !$is_jury ? $dbh->selectall_hashref(qq~
@@ -240,7 +247,10 @@ sub _console_content {
     $lv->date_fields(qw(time))->date_fields_iso(qw(time_iso));
     $lv->attach(
         ($sth ? $fetch_console_record : sub { () }), $sth,
-        { page_params => { se => $p->{se}, uf => join(',', @{$p->{uf}}) || undef } });
+        { page_params => {
+            se => $p->{se}, uf => join(',', @{$p->{uf}}) || undef,
+            search => $lv->settings->{search},
+        } });
 
     $sth->finish if $sth;
 
@@ -372,11 +382,12 @@ sub console_frame {
     $t->param(
         href_console_content =>
             url_f('console_content', noredir => 1, uf => join(',', @{$p->{uf}}) || undef,
-            map { $_ => $p->{$_} } qw(se page)),
+            search => $lv->settings->{search}, map { $_ => $p->{$_} } qw(se page)),
         selection => join(',', @{$p->{selection}}),
         href_my_events_only =>
-            url_f('console', uf => ($uid || $user->{anonymous_id}), se => $p->{se}),
-        href_all_events => url_f('console', se => $p->{se}),
+            url_f('console', uf => ($uid || $user->{anonymous_id}), se => $p->{se},
+                search => $lv->settings->{search}),
+        href_all_events => url_f('console', se => $p->{se}, search => $lv->settings->{search}),
         href_view_source => url_f('view_source'),
         href_run_details => url_f('run_details'),
         href_run_log => url_f('run_log'),
