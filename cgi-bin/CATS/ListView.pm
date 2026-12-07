@@ -219,6 +219,8 @@ sub attach {
     my $pp = $p->{page_params} || {};
     my $page_extra_params = join '', map ";$_=" . CATS::Utils::escape_url($pp->{$_}),
         grep defined $pp->{$_}, sort keys %$pp;
+    my $action_extra_params = join '', map ";$_=" . CATS::Utils::escape_url($pp->{$_}),
+        grep $_ ne 'search' && defined $pp->{$_}, sort keys %$pp;
     my $href_page = sub { "$self->{url}$page_extra_params;page=$_[0]" };
     my @pages = map {{
         page_number => $_ + 1,
@@ -233,7 +235,7 @@ sub attach {
     $self->{template}->param(
         $self->common_param($row_keys),
         page => $$page, pages => \@pages,
-        href_lv_action => $self->{url} . $page_extra_params,
+        href_lv_action => $self->{url} . $action_extra_params,
         ($range_start > 0 ? (href_prev_pages => $href_page->($range_start - 1)) : ()),
         ($range_end < $page_count - 1 ? (href_next_pages => $href_page->($range_end + 1)) : ()),
         $self->{array_name} => $self->{visible_data},
