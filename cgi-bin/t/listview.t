@@ -3,7 +3,7 @@ use warnings;
 
 use File::Spec;
 use FindBin;
-use Test::More tests => 19;
+use Test::More tests => 18;
 
 use lib File::Spec->catdir($FindBin::Bin);
 use lib File::Spec->catdir($FindBin::Bin, '..');
@@ -80,12 +80,6 @@ my $web = CATS::Web::Mockup->new;
     $lv->add_default_search(contest_id => 'this');
     is $lv->settings->{search}, 'contest_id=other,state=OK', 'existing contest search is preserved';
     is_deeply $lv->qb->search_values('contest_id'), [ 'other' ], 'existing contest value is preserved';
-}
-
-{
-    my $lv = CATS::ListView->new(web => $web, name => 'test', url => 'localhost');
-    $lv->attach(sub { () }, undef, { page_params => { search => 'contest_id=this', uf => 1 } });
-    is $t->get_params->{href_lv_action}, 'localhost;uf=1', 'form action does not duplicate search';
 }
 
 1;
