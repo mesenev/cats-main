@@ -50,15 +50,6 @@ sub qb { $_[0]->{qb} }
 sub submitted { $_[0]->{submitted} }
 sub url { $_[0]->{url} }
 
-sub add_default_search {
-    my ($self, $name, $value) = @_;
-    @{$self->qb->search_values($name)} and return;
-    my $s = $self->settings;
-    $s->{search} = join ',', grep length, $s->{search}, "$name=$value";
-    $s->{page} = 0;
-    $self->qb->parse_search($s->{search});
-}
-
 my $route = [ 1,
     page => integer, search => undef, sort => qr/^[0-9a-zA-Z]+$/, sort_dir => integer,
     submitted => bool, rows => integer, cols => array_of ident, ];
