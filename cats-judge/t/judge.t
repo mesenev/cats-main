@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 52;
+use Test::More tests => 53;
 
 use File::Spec;
 
@@ -325,6 +325,11 @@ maybe_subtest 'interactive empty', 4, sub {
 
 maybe_subtest 'interactive IL', 4, sub {
     like run_judge_sol($p_interactive, 'read.cpp')->stdout->[-1], qr/idleness limit exceeded/, 'IL';
+};
+
+maybe_subtest 'interactive interactor TL', 4, sub {
+    like run_judge_sol($p_interactive, 'interactor_tl.cpp')->stdout->[-1],
+        qr/time limit exceeded/, 'interactor TL';
 };
 
 my $q_nogen = FS->catfile($path, 'q_nogen');

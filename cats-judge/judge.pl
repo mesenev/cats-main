@@ -724,6 +724,11 @@ sub run_single_test {
         if (_is_group_run($problem->{run_method} )) {
             my $interactor_report = shift @report_items;
             if (!$interactor_report->ok && $interactor_report->{terminate_reason} != $TR_IDLENESS_LIMIT) {
+                if ($problem->{run_method} == $cats::rm_interactive &&
+                    $interactor_report->{terminate_reason} == $TR_TIME_LIMIT) {
+                    $_->{result} = $cats::st_time_limit_exceeded for @$test_run_details;
+                    return $test_run_details;
+                }
                 return;
             }
         }
