@@ -2,8 +2,9 @@ use strict;
 use warnings;
 
 use File::Spec;
+use File::Temp qw(tempdir);
 use FindBin;
-use Test::More tests => 10;
+use Test::More tests => 11;
 
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib');
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib', 'cats-problem');
@@ -19,6 +20,7 @@ use CATS::Judge::SourceProcessor;
 
     sub DEs { $_[0]->{DEs} }
     sub compile { $_[0]->{compile} }
+    sub rundir { $_[0]->{rundir} }
     sub sp_user { 'nobody' }
     sub sp_password { undef }
 }
@@ -39,6 +41,7 @@ use CATS::Judge::SourceProcessor;
     }
 }
 
+my $dir = tempdir(CLEANUP => 1);
 my $cfg = bless {
     DEs => {
         503 => {
@@ -48,6 +51,7 @@ my $cfg = bless {
         },
     },
     compile => { time_limit => 60 },
+    rundir => $dir,
 }, 'TestConfig';
 my $sp = TestSpawner->new;
 my $processor = CATS::Judge::SourceProcessor->new(
@@ -57,6 +61,11 @@ my $processor = CATS::Judge::SourceProcessor->new(
     sp => $sp,
 );
 
+my $source_path = File::Spec->catfile($dir, 'solution.hs');
+open my $source_file, '>', $source_path or die $!;
+print {$source_file} "solution\n";
+close $source_file;
+chmod 0600, $source_path or die $!;
 is $processor->compile({
     de_id => 503, name_parts => { full_name => 'solution.hs' },
 }, {}), $cats::st_testing, 'compilation succeeds';
@@ -74,6 +83,7 @@ is_deeply [ map $_->{globals}->{deadline}, @$calls ], [ 60, 60, 60 ],
     'compilation limits are preserved';
 is_deeply [ map $_->{globals}->{user}->{name}, @$calls ], [ 'nobody', 'nobody', 'nobody' ],
     'every compilation stage uses the unprivileged user';
+is((stat $source_path)[2] & 07777, 0600, 'precompile restores source permissions');
 
 my $security_processor = CATS::Judge::SourceProcessor->new(
     cfg => $cfg,

@@ -79,11 +79,27 @@ sub compile {
         if $self->cfg->sp_user;
 
     if ($de->{compile_precompile}) {
+        my $source_file = File::Spec->catfile($self->cfg->rundir, $name_parts->{full_name});
+        my $source_mode;
+        if ($limits{user} && -f $source_file) {
+            $source_mode = (stat $source_file)[2] & 07777;
+            chmod 0666, $source_file or do {
+                $self->log->msg("Unable to make precompile source writable: $!\n");
+                return;
+            };
+        }
         my $sp_report = $self->sp->run_single({
             encoding => $de->{encoding},
             %limits, %env },
             apply_params($de->{compile_precompile}, $name_parts)
-        ) or return;
+        );
+        if (defined $source_mode) {
+            chmod $source_mode, $source_file or do {
+                $self->log->msg("Unable to restore precompile source permissions: $!\n");
+                return;
+            };
+        }
+        $sp_report or return;
         return $cats::st_security_violation
             if $sp_report->{terminate_reason} == $TR_SECURITY || $self->fu->security_violation;
         $sp_report->ok or return;
@@ -107,6 +123,8 @@ sub compile {
 
         return $cats::st_security_violation
             if $sp_report->{terminate_reason} == $TR_SECURITY || $self->fu->security_violation;
+        return if $self->log->can('get_dump') &&
+            $self->log->get_dump =~ /bwrap: execvp \S+: No such file or directory/;
         return if @{$sp_report->errors} ||
             0 == grep $sp_report->{terminate_reason} == $_,
                 $TR_OK, $TR_TIME_LIMIT, $TR_MEMORY_LIMIT, $TR_WRITE_LIMIT;

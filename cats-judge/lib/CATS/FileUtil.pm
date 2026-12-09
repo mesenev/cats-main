@@ -182,6 +182,7 @@ sub _copy_regular {
     my $mode = (stat $in)[2] & 07777;
     my $parent = dirname($dn);
     -d $parent or make_path($parent) or return;
+    (-e $dn || -l $dn) && !unlink $dn and return;
     my $out = $self->open_regular($dn, 1) or return;
     binmode $in;
     binmode $out;
