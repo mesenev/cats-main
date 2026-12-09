@@ -10,7 +10,6 @@ use Fcntl qw(O_RDONLY O_RDWR O_CREAT O_TRUNC);
 use File::Basename qw(basename dirname);
 use File::Path qw(make_path);
 use File::Spec;
-use File::Copy::Recursive qw(rcopy);
 use IPC::Cmd;
 
 use constant OPTIONS => [qw(
@@ -172,6 +171,11 @@ sub mkdir_clean {
     1;
 }
 
+sub _copy_dir {
+    require File::Copy::Recursive;
+    File::Copy::Recursive::rcopy(@_);
+}
+
 sub _copy_regular {
     my ($self, $sn, $dn) = @_;
     my $in = $self->open_regular($sn) or return;
@@ -197,7 +201,7 @@ sub copy {
         for my $source (@sources) {
             my $target = -d $dn ? File::Spec->catfile($dn, basename($source)) : $dn;
             my $ok = !-l $source && -d $source ?
-                rcopy($source, $target) : $self->_copy_regular($source, $target);
+                _copy_dir($source, $target) : $self->_copy_regular($source, $target);
             $ok or return $self->log(
                 "copy failed: 'cp $source $target' '$!' " . Carp::longmess('') . "\n");
         }
@@ -205,7 +209,7 @@ sub copy {
     }
     my $source_is_dir = !-l $sn && -d $sn;
     my $target = !$source_is_dir && -d $dn ? File::Spec->catfile($dn, basename($sn)) : $dn;
-    return 1 if $source_is_dir ? rcopy($sn, $target) : $self->_copy_regular($sn, $target);
+    return 1 if $source_is_dir ? _copy_dir($sn, $target) : $self->_copy_regular($sn, $target);
     $self->log("copy failed: 'cp $sn $target' '$!' " . Carp::longmess('') . "\n");
 }
 
@@ -217,7 +221,7 @@ sub copy_glob {
         sprintf "duplicate copy sources, '%s' for 'cp %s %s'\n", join (', ', @files), $sn, $dn);
     my $source_is_dir = !-l $files[0] && -d $files[0];
     my $target = !$source_is_dir && -d $dn ? File::Spec->catfile($dn, basename($files[0])) : $dn;
-    return 1 if $source_is_dir ? rcopy($files[0], $target) : $self->_copy_regular($files[0], $target);
+    return 1 if $source_is_dir ? _copy_dir($files[0], $target) : $self->_copy_regular($files[0], $target);
     $self->log("copy failed: 'cp $sn $target' '$!' " . Carp::longmess('') . "\n");
 }
 
