@@ -528,6 +528,15 @@ sub parse_resources_list {
     [ map $parse_single->($_), split ',', $r ];
 }
 
+sub parse_active_connections {
+    (my CATS::Problem::Parser $self, my $atts) = @_;
+    my $value = $atts->{activeConnections};
+    defined $value or return undef;
+    $value =~ /^[0-9]+$/
+        or $self->error("Bad value of 'activeConnections': '$value', expected a non-negative integer");
+    0 + $value;
+}
+
 sub problem_source_common_params {
     (my CATS::Problem::Parser $self, my $atts, my $kind) = @_;
     return (
@@ -538,6 +547,7 @@ sub problem_source_common_params {
         time_limit => $atts->{timeLimit},
         memory_limit => parse_memory_unit($atts ,'memoryLimit', 'M', sub { $self->error(@_) }),
         write_limit => parse_memory_unit($atts, 'writeLimit', 'B', sub { $self->error(@_) }),
+        active_connections => $self->parse_active_connections($atts),
         name => $atts->{name},
         resources => $self->parse_resources_list($atts),
     );
@@ -611,6 +621,7 @@ sub start_tag_GeneratorRange {
             export => apply_test_rank($atts->{export}, $_),
             de_code => $atts->{de_code},
             outputFile => $atts->{outputFile},
+            activeConnections => $atts->{activeConnections},
         });
     }
 }
@@ -633,6 +644,7 @@ sub start_tag_Module {
         guid => $atts->{export}, type => $atts->{type},
         type_code => CATS::Problem::module_types()->{$atts->{type}},
         main => $atts->{main},
+        active_connections => $self->parse_active_connections($atts),
     };
     if ($atts->{fileName}) {
         $self->current_tag->{is_literal} = 1;

@@ -145,6 +145,8 @@ sub pack_problem_source
         guid => $s->{guid},
         time_limit => $s->{time_limit},
         memory_limit => $s->{memory_limit},
+        write_limit => $s->{write_limit},
+        active_connections => $s->{active_connections},
     }
 }
 

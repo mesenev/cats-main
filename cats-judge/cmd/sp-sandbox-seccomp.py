@@ -6,6 +6,11 @@ import sys
 SCMP_ACT_TRAP = 0x00030000
 SCMP_ACT_ALLOW = 0x7FFF0000
 
+NETWORK_ALLOWED = set('''
+accept accept4 bind connect getpeername getsockname getsockopt listen recvmmsg
+sendmmsg setsockopt shutdown socket
+'''.split())
+
 ALLOWED = set('''
 access arch_prctl brk capget chdir chmod clock_getres clock_gettime clock_nanosleep
 clone clone3 close copy_file_range creat dup dup2 dup3 epoll_create epoll_create1
@@ -31,8 +36,9 @@ utime utimensat utimes vfork vmsplice wait4 waitid waitpid write writev
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise SystemExit(f'Usage: {sys.argv[0]} OUTPUT.bpf')
+    if len(sys.argv) not in (2, 3) or len(sys.argv) == 3 and sys.argv[2] != '--network':
+        raise SystemExit(f'Usage: {sys.argv[0]} OUTPUT.bpf [--network]')
+    allowed = ALLOWED | NETWORK_ALLOWED if len(sys.argv) == 3 else ALLOWED
     lib = ctypes.CDLL('libseccomp.so.2')
     lib.seccomp_init.argtypes = [ctypes.c_uint32]
     lib.seccomp_init.restype = ctypes.c_void_p
@@ -48,7 +54,7 @@ def main():
     if not ctx:
         raise MemoryError('seccomp_init failed')
     try:
-        for name in sorted(ALLOWED):
+        for name in sorted(allowed):
             nr = lib.seccomp_syscall_resolve_name(name.encode())
             if nr < 0:
                 continue

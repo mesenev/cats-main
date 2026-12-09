@@ -365,6 +365,7 @@ CREATE TABLE problem_sources_local (
     time_limit   FLOAT, /* In seconds. */
     memory_limit INTEGER, /* In mebibytes. */
     write_limit  INTEGER, /* In bytes */
+    active_connections INTEGER, /* NULL preserves the source type's default. */
     main         VARCHAR(200)
 );
 

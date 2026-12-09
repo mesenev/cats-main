@@ -415,8 +415,8 @@ sub insert_problem_source {
     my $c = $dbh->prepare(q~
         INSERT INTO problem_sources_local (
             id, de_id, src, fname, name, stype, input_file, output_file, guid,
-            time_limit, memory_limit, write_limit, main
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)~);
+            time_limit, memory_limit, write_limit, active_connections, main
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)~);
 
     $c->bind_param(1, $s->{id});
     $c->bind_param(2, $self->get_de_id($s->{de_code}, $s->{path}));
@@ -430,7 +430,8 @@ sub insert_problem_source {
     $c->bind_param(10, $s->{time_limit});
     $c->bind_param(11, $s->{memory_limit});
     $c->bind_param(12, $s->{write_limit});
-    $c->bind_param(13, $s->{main});
+    $c->bind_param(13, $s->{active_connections});
+    $c->bind_param(14, $s->{main});
     $c->execute;
 
     for my $r (@{$s->{resources}}) {

@@ -139,6 +139,8 @@ sub get_run_params {
 
     for my $r (@$rs) {
         my %limits = $src_proc->get_limits($r, $problem);
+        $limits{active_connections} //= 0;
+        $limits{env}->{CATS_SP_SANDBOX_SECCOMP} = 1;
         $time_limit_sum += $limits{time_limit};
         $active_processes = max($active_processes, $src_proc->property(run_processes => $r->{de_id}) // 0);
         next if $is_comp_modules;
@@ -170,7 +172,6 @@ sub get_run_params {
         deadline => $deadline,
         idle_time_limit => $cfg->default_limits->{idle_time} // 1,
         stdout => '*null',
-        active_connections => 0,
         active_processes => $active_processes,
         ($cfg->sp_user ?
             (user => { name => $cfg->sp_user, password => $cfg->sp_password, }) : ()),
@@ -180,6 +181,8 @@ sub get_run_params {
         my $i = $run_info->{interactor}
             or return log_msg("No interactor specified in get_run_params\n");
         my %limits = $src_proc->get_limits($run_info->{interactor}, $problem);
+        $limits{active_connections} //= 0;
+        $limits{env}->{CATS_SP_SANDBOX_SECCOMP} = 1;
         delete $limits{deadline};
         $global_opts->{idle_time_limit} = $limits{time_limit} + 1 if $limits{time_limit};
 
@@ -252,11 +255,11 @@ sub generate_test {
         my ($ps1) = grep $_->{name_parts}->{name} eq $cmd, @modules
             or return log_msg("Unknown pipe element '%s' for test #%d\n", $cmd, $test->{rank});
         my $pipe_cmd = $src_proc->require_property(generate => $ps1, { args => $args1 }) or return;
-        #TODO: my %pipe_limits = $src_proc->get_limits($ps1, $problem);
+        my %pipe_limits = $src_proc->get_limits($ps1, $problem);
         my $prev = $out;
         $out = sprintf('stdout%d.txt', ++$i);
         my $sp_report = $sp->run_single(
-            {}, $pipe_cmd, [], { %limits, stdin => $prev, stdout => $out }) or return;
+            {}, $pipe_cmd, [], { %pipe_limits, stdin => $prev, stdout => $out }) or return;
         $sp_report->ok or return;
     }
 
@@ -882,6 +885,13 @@ sub compile {
         my $lint_result = lint($r, $problem, $cats::linter_before) or return;
         $lint_result == $cats::st_testing or return $lint_result;
     }
+    if ($r->{status} != $cats::problem_st_compile &&
+        $problem->{run_method} != $cats::rm_competitive_modules &&
+        !$src_proc->property(run => $r->{de_id})
+    ) {
+        log_msg("DE %s cannot be run, not testing\n", $r->{code} // 'id=' . $r->{de_id});
+        return $cats::st_ignore_submit;
+    }
     my $result = $src_proc->compile($r, { section => 1 }) or return;
     if ($result == $cats::st_compilation_error || $result == $cats::st_security_violation) {
         return $result;
@@ -1087,15 +1097,6 @@ sub test_solution {
             $run_req->{pre_run_error} = $st
                 if $st && ($st == $cats::st_compilation_error || $st == $cats::st_lint_error);
             return $st if !$st || $st != $cats::st_testing;
-        }
-        # A DE that cannot run (e.g. 'Do not compile this file') is the wrong
-        # choice of language for a problem with tests, not a judge failure.
-        if ($problem->{run_method} != $cats::rm_competitive_modules) {
-            for my $run_req (@run_requests) {
-                next if $src_proc->property(run => $run_req->{de_id});
-                log_msg("DE %s cannot be run, not testing\n", $run_req->{code} // 'id=' . $run_req->{de_id});
-                return $cats::st_ignore_submit;
-            }
         }
         my %tests =
             _is_competitive_run($problem->{run_method}) || $r->{type} == $cats::job_type_submission ?

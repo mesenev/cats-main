@@ -18,6 +18,7 @@ sub get_tags() {{
     'code' => undef,
     'memory_limit' => undef,
     'time_limit' => undef,
+    'active_connections' => undef,
     'input_file' => undef,
     'output_file' => undef,
     'fname' => undef,

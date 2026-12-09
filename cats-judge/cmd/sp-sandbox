@@ -15,10 +15,11 @@
 #    test answers), stored solutions and logs, and secret environment variables;
 #  - no capabilities and its own PID/IPC/UTS namespaces (it can neither
 #    remount, mount devices nor see or signal the judge);
-#  - no network at all for contestant compilation and execution (both use
-#    -active-connection-count=0). Separate checkers and linters keep the
-#    network: they are problem-author code, and some (e.g. a lint that checks
-#    a GitHub URL) need it.
+#  - per-program network isolation via -active-connection-count=0. Compilation
+#    and contestants default to no network; author elements can override this
+#    with activeConnections in the problem package;
+#  - seccomp selected independently by CATS_SP_SANDBOX_SECCOMP, so changing a
+#    program's network policy never changes its syscall policy.
 use strict;
 use warnings;
 
@@ -41,6 +42,13 @@ my @hidden_files = (
 my $secret_env_rx = qr/^POSTGRES_|^PG[A-Z]+$|PASSW|SECRET|TOKEN|CREDENTIAL|^SP_PASSWORD$/i;
 
 sub is_option { $_[0] eq '' || $_[0] =~ /^-/ }
+
+sub env_defs {
+    map {
+        my ($name, $value) = /^-D=\{?([^=]+)=(.*?)\}?$/;
+        defined $name ? ($name => $value) : ();
+    } @_;
+}
 
 my @args = @ARGV;
 
@@ -74,11 +82,11 @@ exec $sp, @ARGV or die "sp-sandbox: exec $sp: $!\n" if !@programs;
 # Never fall back to running unsandboxed.
 -x $bwrap or die "sp-sandbox: $bwrap not found; install bubblewrap\n";
 
-my $is_solution = grep $_ eq '-active-connection-count=0', @global;
-my %env_defs = map /^-D=([^=]+)=/ ? ($1 => 1) : (), @global;
-my $seccomp_profile = $is_solution ? "$RealBin/sp-sandbox-seccomp.bpf" : '-';
-$is_solution && !-r $seccomp_profile
-    and die "sp-sandbox: seccomp profile is not readable: $seccomp_profile\n";
+my $global_active_connections;
+/^-active-connection-count=([0-9]+)$/ and $global_active_connections = $1 for @global;
+my %env_defs = env_defs(@global);
+my $seccomp_profile = "$RealBin/sp-sandbox-seccomp.bpf";
+my $seccomp_network_profile = "$RealBin/sp-sandbox-seccomp-net.bpf";
 
 for (@global) {
     s/^(-active-process-count=)(\d+)$/$1 . ($2 + $overhead_processes * @programs)/e;
@@ -99,7 +107,6 @@ my @bwrap_opts = (
     '--bind', $cwd, $cwd,
     '--chdir', $cwd,
     '--unshare-pid', '--unshare-ipc', '--unshare-uts',
-    ($is_solution ? '--unshare-net' : ()),
     '--die-with-parent',
     '--cap-drop', 'ALL',
     (map { /$secret_env_rx/ && !$env_defs{$_} ? ('--unsetenv', $_) : () } sort keys %ENV),
@@ -110,12 +117,22 @@ for my $p (@programs) {
     my @prog = @$p;
     my @opts;
     push @opts, shift @prog while @prog && is_option($prog[0]);
+    my $active_connections = $global_active_connections;
+    /^-active-connection-count=([0-9]+)$/ and $active_connections = $1 for @opts;
+    my %program_env_defs = env_defs(@opts);
+    my $use_seccomp = $program_env_defs{CATS_SP_SANDBOX_SECCOMP} // $env_defs{CATS_SP_SANDBOX_SECCOMP};
+    my $program_seccomp_profile = !$use_seccomp ? '-' :
+        defined $active_connections && $active_connections > 0 ? $seccomp_network_profile : $seccomp_profile;
+    $use_seccomp && !-r $program_seccomp_profile
+        and die "sp-sandbox: seccomp profile is not readable: $program_seccomp_profile\n";
     my ($app, @app_args) = @prog;
     defined $app or die "sp-sandbox: no application in program segment\n";
     # sp resolves a bare name against the working directory; bwrap would search PATH.
     $app = "./$app" if $app !~ m{/} && -e "$cwd/$app";
     push @new_args, (defined $separator ? "--$separator" : ()), @opts,
-        $shim, $seccomp_profile, $bwrap, @bwrap_opts, '--', $app, @app_args;
+        $shim, $program_seccomp_profile, $bwrap, @bwrap_opts,
+        (defined $active_connections && $active_connections == 0 ? '--unshare-net' : ()),
+        '--', $app, @app_args;
 }
 
 exec $sp, @new_args or die "sp-sandbox: exec $sp: $!\n";

@@ -20,8 +20,13 @@ sub make_params {
         d  => $self->opts->{deadline},
         ml => $self->opts->{memory_limit},
         wl => $self->opts->{write_limit},
+        'active-connection-count' => $self->opts->{active_connections},
     );
     ($self->opts->{controller} ? '--controller' : ()),
+    (map {
+        my $name = $_;
+        '-D={' . $name . '=' . $self->opts->{env}->{$name} . '}';
+    } sort keys %{$self->opts->{env} // {}}),
     map {
         my ($name, $value) = splice @r, 0, 2;
         defined $value ? "-$name=$value" : ();

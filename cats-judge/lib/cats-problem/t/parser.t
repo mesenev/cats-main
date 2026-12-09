@@ -1003,7 +1003,7 @@ subtest 'memory unit suffix', sub {
 };
 
 subtest 'sources limit params', sub {
-    plan tests => 70;
+    plan tests => 80;
 
     my $test = sub {
         my ($tag, $getter) = @_;
@@ -1034,6 +1034,10 @@ subtest 'sources limit params', sub {
         is $getter->($parse->(q/writeLimit="1M"/))->{write_limit}, 1048576, "writeLimit 1M: $tag";
         is $getter->($parse->(q/writeLimit="1"/))->{write_limit}, 1048576, "writeLimit 1: $tag";
         is $getter->($parse->(q/writeLimit="1G"/))->{write_limit}, 1024 * 1048576, "writeLimit 1G: $tag";
+
+        is $getter->($parse->(q/activeConnections="2"/))->{active_connections}, 2, "activeConnections 2: $tag";
+        throws_ok { $parse->(q/activeConnections="-1"/) }
+            qr/Bad value of 'activeConnections'/, "bad activeConnections: $tag";
     };
 
     $test->('Generator', sub { $_[0]->{generators}[0] });
@@ -1044,7 +1048,7 @@ subtest 'sources limit params', sub {
 };
 
 subtest 'linter', sub {
-    plan tests => 3;
+    plan tests => 5;
 
     my $parse = sub {
         my ($stage) = @_;
@@ -1061,6 +1065,9 @@ subtest 'linter', sub {
     throws_ok { $parse->('') } qr/Linter\.stage/, 'no stage';
     throws_ok { $parse->('stage="qqq"') } qr/'qqq'/, 'bad stage';
     is $parse->(q/stage="before"/)->{linters}->[0]->{stage}, 'before', 'before';
+    is $parse->(q/stage="before" activeConnections="1"/)->{linters}->[0]->{active_connections}, 1,
+        'network enabled';
+    is $parse->(q/stage="before"/)->{linters}->[0]->{active_connections}, undef, 'legacy network default';
 };
 
 subtest 'quiz', sub {
@@ -1237,7 +1244,7 @@ subtest 'snippets', sub {
 };
 
 subtest 'modules', sub {
-    plan tests => 13;
+    plan tests => 14;
 
     throws_ok { parse({
         'test.xml' => wrap_problem(q~
@@ -1263,7 +1270,7 @@ subtest 'modules', sub {
     my $p = parse({
         'test.xml' => wrap_problem(q~
 <Checker src="t.pp"/>
-<Module type="checker" de_code="1" src="q.pp"/>
+<Module type="checker" de_code="1" src="q.pp" activeConnections="3"/>
 <Module type="checker" de_code="1" fileName="m.pp">content</Module>
 <Module type="checker" de_code="1" fileName="c.pp">&amp;<![CDATA[
 <>&&
@@ -1275,6 +1282,7 @@ subtest 'modules', sub {
     is_deeply [ map $_->{kind}, @{$p->{modules}} ], [ ('module') x 3 ], 'module kinds';
     is $p->{modules}->[0]->{path}, 'q.pp', 'module 0 path';
     is $p->{modules}->[0]->{src}, 'z', 'module 0 src';
+    is $p->{modules}->[0]->{active_connections}, 3, 'module network allowance';
     is $p->{modules}->[1]->{path}, 'm.pp', 'module 1 path';
     is $p->{modules}->[1]->{src}, 'content', 'module 1 src';
     is $p->{modules}->[2]->{path}, 'c.pp', 'module 2 path';

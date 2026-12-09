@@ -67,6 +67,7 @@ sub get_problem_sources {
         time_limit
         memory_limit
         write_limit
+        active_connections
         main
     );
     my $problem_sources = $dbh->selectall_arrayref(qq~

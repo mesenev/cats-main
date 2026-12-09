@@ -3,7 +3,7 @@ use warnings;
 
 use File::Spec;
 use FindBin;
-use Test::More tests => 7;
+use Test::More tests => 10;
 
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib');
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib', 'cats-problem');
@@ -68,6 +68,8 @@ is_deeply [ map $_->{program}->[0], @$calls ], [
 ], 'compilation commands';
 is_deeply [ map $_->{globals}->{active_connections}, @$calls ], [ 0, 0, 0 ],
     'network is disabled for every compilation stage';
+is_deeply [ map $_->{globals}->{env}->{CATS_SP_SANDBOX_SECCOMP}, @$calls ], [ 1, 1, 1 ],
+    'seccomp is independent from the network policy';
 is_deeply [ map $_->{globals}->{deadline}, @$calls ], [ 60, 60, 60 ],
     'compilation limits are preserved';
 is_deeply [ map $_->{globals}->{user}->{name}, @$calls ], [ 'nobody', 'nobody', 'nobody' ],
@@ -82,3 +84,18 @@ my $security_processor = CATS::Judge::SourceProcessor->new(
 is $security_processor->compile({
     de_id => 503, name_parts => { full_name => 'solution.hs' },
 }, {}), $cats::st_security_violation, 'seccomp denial becomes security violation';
+
+my $network_sp = TestSpawner->new;
+my $network_processor = CATS::Judge::SourceProcessor->new(
+    cfg => $cfg,
+    fu => CATS::FileUtil->new({ logger => CATS::Logger::Count->new }),
+    log => CATS::Logger::Count->new,
+    sp => $network_sp,
+);
+$network_processor->compile({
+    de_id => 503, active_connections => 2, name_parts => { full_name => 'solution.hs' },
+}, {});
+is_deeply [ map $_->{globals}->{active_connections}, @{$network_sp->calls} ], [ 2, 2, 2 ],
+    'source network allowance applies to every compilation stage';
+my %limits = $processor->get_limits({ active_connections => 1 }, {});
+is $limits{active_connections}, 1, 'source network allowance reaches run limits';

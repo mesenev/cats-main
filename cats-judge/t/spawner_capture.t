@@ -4,7 +4,7 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use FindBin;
-use Test::More tests => 29;
+use Test::More tests => 30;
 
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib');
 use lib File::Spec->catdir($FindBin::Bin, '..', 'lib', 'cats-problem');
@@ -58,7 +58,7 @@ for my $target (qw(stdout.txt stderr.txt report.txt)) {
         . '$f = shift; unlink $f; symlink shift, $f or die $!;}',
         '{' . File::Spec->catfile($run_dir, $target) . '}', '{' . $canary . '}',
     ]);
-    my $report = eval { $spawner->run({ save_output => 1, active_connections => 0 }, $program) };
+    my $report = eval { $spawner->run({ save_output => 1, active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 } }, $program) };
     if ($@) {
         diag $log->{dump};
         die $@;
@@ -81,7 +81,7 @@ SKIP: {
         '{' . $owned . '}',
     ]);
     my $report = $spawner->run({
-        user => { name => 'nobody', password => undef }, active_connections => 0,
+        user => { name => 'nobody', password => undef }, active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 },
     }, $program);
     is $report->items->[0]->{security}->{user_name}, 'nobody', 'spawner reports unprivileged user';
     is_deeply $spawner->stdout_lines_chomp, [ '65534' ], 'process really runs as nobody';
@@ -89,7 +89,7 @@ SKIP: {
 }
 
 SKIP: {
-    skip 'seccomp test requires Linux', 6 if $^O eq 'MSWin32';
+    skip 'seccomp test requires Linux', 7 if $^O eq 'MSWin32';
     my @operations = (
         [ symlink => 'symlink q(/dev/null), q(.tmp);' ],
         [ ptrace => 'syscall(101, 0, 0, 0, 0);' ],
@@ -99,7 +99,7 @@ SKIP: {
         my ($name, $code) = @$operation;
         my ($spawner) = make_spawner;
         my $program = CATS::Spawner::Program->new("{$^X}", [ '-e', '{' . $code . '}' ]);
-        my $report = $spawner->run({ active_connections => 0 }, $program);
+        my $report = $spawner->run({ active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 } }, $program);
         is $report->items->[0]->{terminate_reason}, $TR_SECURITY, "seccomp $name is a security violation";
     }
     my ($spawner) = make_spawner;
@@ -110,22 +110,30 @@ SKIP: {
         '-e', '{rename shift, shift or die $!; print "rename=ok\n";}',
         '{' . $source . '}', '{' . $dest . '}',
     ]);
-    $spawner->run({ active_connections => 0 }, $program);
+    $spawner->run({ active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 } }, $program);
     like join('', @{$spawner->stdout_lines}), qr/rename=ok/, 'seccomp permits rename';
 
     ($spawner) = make_spawner;
     $program = CATS::Spawner::Program->new("{$^X}", [
         '-e', '{lstat shift or die $!; print "lstat=ok\n";}', '{' . $dest . '}',
     ]);
-    $spawner->run({ active_connections => 0 }, $program);
+    $spawner->run({ active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 } }, $program);
     like join('', @{$spawner->stdout_lines}), qr/lstat=ok/, 'seccomp permits lstat';
 
     ($spawner) = make_spawner;
     $program = CATS::Spawner::Program->new("{$^X}", [
         '-e', '{syscall(237, 0, 0, 0, 0, 0, 0); print "mbind=ok\n";}',
     ]);
-    $spawner->run({ active_connections => 0 }, $program);
+    $spawner->run({ active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 } }, $program);
     like join('', @{$spawner->stdout_lines}), qr/mbind=ok/, 'seccomp permits mbind';
+
+    ($spawner) = make_spawner;
+    $program = CATS::Spawner::Program->new("{$^X}", [ '-e', '{syscall(101, 0, 0, 0, 0);}' ]);
+    my $report = $spawner->run({
+        active_connections => 1, env => { CATS_SP_SANDBOX_SECCOMP => 1 },
+    }, $program);
+    is $report->items->[0]->{terminate_reason}, $TR_SECURITY,
+        'enabling network does not disable seccomp';
 }
 
 SKIP: {
@@ -143,7 +151,7 @@ SKIP: {
         '-m', 'py_compile', 'unprivileged-compile.py',
     ]);
     my $report = $spawner->run({
-        user => { name => 'nobody', password => undef }, active_connections => 0,
+        user => { name => 'nobody', password => undef }, active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 },
     }, $program);
     is $report->items->[0]->{terminate_reason}, $TR_OK,
         'unprivileged compilation stays inside resource limits';
@@ -160,14 +168,14 @@ SKIP: {
     $fu->write_to_file($source, "print('ok')\n") or die;
     my ($spawner) = make_spawner;
     my $program = CATS::Spawner::Program->new("{$pypy}", [ '-m', 'py_compile', 'pypy-compile.pypy' ]);
-    my $report = $spawner->run({ active_connections => 0 }, $program);
+    my $report = $spawner->run({ active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 } }, $program);
     is $report->items->[0]->{terminate_reason}, $TR_OK, 'PyPy compilation is allowed';
 
     ($spawner) = make_spawner;
     $program = CATS::Spawner::Program->new("{$pypy}", [
         '-c', '{import numpy; a = numpy.arange(100); assert a.sum() == 4950}',
     ]);
-    $report = eval { $spawner->run({ active_connections => 0 }, $program) };
+    $report = eval { $spawner->run({ active_connections => 0, env => { CATS_SP_SANDBOX_SECCOMP => 1 } }, $program) };
     if ($@) {
         diag $@;
         fail 'NumPy import is allowed';

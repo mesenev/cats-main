@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 51;
+use Test::More tests => 52;
 
 use File::Spec;
 
@@ -362,6 +362,14 @@ maybe_subtest 'linter', 12, sub {
     like run_judge_sol($p_linter, 'ok.cpp')->stdout->[-1], qr/accepted/, 'ok';
     like run_judge_sol($p_linter, 'sol_a.cpp')->stdout->[-1], qr/lint error/, 'before';
     like run_judge_sol($p_linter, 'sol_b.cpp')->stdout->[-1], qr/lint error/, 'after';
+};
+
+maybe_subtest 'non-runnable DE', 6, sub {
+    my $r = run_judge_sol($p_linter, 'ok.cpp', de => 1);
+    my $output = join '', @{$r->stdout};
+    like $r->stdout->[-1], qr/ignore submit/, 'IS for a DE without a run action';
+    like $output, qr/lint: linter_b\.pl/, 'before-linter still runs';
+    unlike $output, qr/copy_cat/, 'compilation helper is skipped';
 };
 
 my $p_quiz_de = FS->catfile($path, 'p_quiz_de');

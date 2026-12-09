@@ -68,12 +68,13 @@ sub compile {
         my $path = apply_params($de->{compile_add_path}, { %$name_parts, PATH => $ENV{PATH} });
         %env = (env => { PATH => $path });
     }
+    $env{env}->{CATS_SP_SANDBOX_SECCOMP} = 1;
 
     my $compile_limits = $self->cfg->compile;
     my %limits = map { $compile_limits->{$_} ? ($_ => $compile_limits->{$_}) : () }
         @cats::limits_fields;
     $limits{deadline} = $limits{time_limit} if $limits{time_limit};
-    $limits{active_connections} = 0;
+    $limits{active_connections} = $source->{active_connections} // 0;
     $limits{user} = { name => $self->cfg->sp_user, password => $self->cfg->sp_password }
         if $self->cfg->sp_user;
 
@@ -146,6 +147,7 @@ sub get_limits {
     $problem //= {};
     my %res = map { $_ => $ps->{"req_$_"} || $ps->{"cp_$_"} || $ps->{$_} || $problem->{$_} }
         @cats::limits_fields;
+    $res{active_connections} = $ps->{active_connections} if defined $ps->{active_connections};
     $res{deadline} = $res{time_limit}
         if $res{time_limit} && (!defined $ENV{SP_DEADLINE} || $res{time_limit} > $ENV{SP_DEADLINE});
     if ($res{memory_limit} && $ps->{de_id}) {
