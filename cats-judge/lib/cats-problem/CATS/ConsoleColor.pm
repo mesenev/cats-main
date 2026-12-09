@@ -12,7 +12,7 @@ my $use_color = 0;
 
 sub _no_color {
     ref $_[0] ? shift : pop;
-    @_;
+    wantarray ? @_ : join '', @_;
 }
 
 sub maybe_colored {
