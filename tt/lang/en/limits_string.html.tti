@@ -3,7 +3,9 @@
     time => 'Time',
     memory => 'Memory',
     write => 'Write',
+    gb => 'Gb',
     mb => 'Mb',
+    kb => 'Kb',
     b => 'B',
     s => 's',
   })

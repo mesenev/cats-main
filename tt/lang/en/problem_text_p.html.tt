@@ -17,6 +17,8 @@
     standard_output => 'Standard output',
     memory_limit => 'Memory limit',
     megabytes => 'Mb',
+    gigabytes => 'Gb',
+    kilobytes => 'Kb',
     max_points => 'Maximum points',
     write_limit => 'Write limit',
     bytes => 'B',

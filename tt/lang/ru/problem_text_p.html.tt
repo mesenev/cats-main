@@ -17,6 +17,8 @@
     standard_output => 'Стандартный выход',
     memory_limit => 'Ограничение памяти',
     megabytes => 'Мб',
+    gigabytes => 'Гб',
+    kilobytes => 'Кб',
     max_points => 'Максимальный балл',
     write_limit => 'Ограничение записи',
     bytes => 'Б',

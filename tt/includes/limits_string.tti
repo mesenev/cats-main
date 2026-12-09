@@ -4,5 +4,12 @@
 BLOCK;
   IF time_limit; "$capt.time: ${time_limit}$capt.s "; END;
   IF memory_limit; "$capt.memory: ${memory_limit}$capt.mb "; END;
-  IF write_limit; "$capt.write: ${write_limit}$capt.b"; END;
+  IF write_limit;
+    "$capt.write: ";
+    IF write_limit % 1073741824 == 0; write_limit div 1073741824; capt.gb;
+    ELSIF write_limit % 1048576 == 0; write_limit div 1048576; capt.mb;
+    ELSIF write_limit % 1024 == 0; write_limit div 1024; capt.kb;
+    ELSE; write_limit | group_digits; capt.b;
+    END;
+  END;
 END %]
