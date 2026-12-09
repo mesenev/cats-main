@@ -21,3 +21,17 @@ dockerfiles/main/Config.pm
 venv
 
 .idea/
+
+workdir/
+
+# Local deployment configuration and generated artifacts
+.env
+/postgres-etc/
+/cats-judge/cmd/sp
+/cats-judge/cmd/sp_new
+/cats-judge/cmd/sp_orig
+*.before-*
+/cats.dump*
+/judge.tar.gz
+/to_upload/
+/todo.txt
