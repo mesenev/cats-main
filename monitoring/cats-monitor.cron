@@ -1,0 +1,1 @@
+*/10 * * * * CATS_NOTIFIER_SSH_HOST=cats@venus-via-proxy CATS_NOTIFIER_PROXY=socks5h://127.0.0.1:1080 /usr/bin/python3 -I /home/mesenev/projects/cats-main/monitoring/cats_monitor.py --disable-d948 >> /home/mesenev/.local/state/cats-notifier/cron.log 2>&1
