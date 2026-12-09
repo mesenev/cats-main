@@ -324,6 +324,7 @@ sub parse_legacy_report {
             write => mb_to_bytes($raw_report->{WriteLimit}),
         },
         terminate_reason => $tr,
+        original_terminate_reason => $raw_report->{TerminateReason},
         exit_code => $raw_report->{ExitCode},
         exit_status => $raw_report->{ExitStatus},
         consumed => {

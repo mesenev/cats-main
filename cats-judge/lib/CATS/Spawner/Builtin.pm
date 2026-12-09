@@ -38,6 +38,7 @@ sub _run {
         application => $program->application,
         arguments => [ map ref eq 'ARRAY' ? CATS::FileUtil::fn(@$_) : $_, $program->arguments ],
         terminate_reason => ($run->ok || $run->exit_code ? $TR_OK : $TR_ABORT),
+        original_terminate_reason => ($run->ok || $run->exit_code ? 'ExitProcess' : 'Abort'),
         errors => [],
         exit_code => $run->exit_code,
         exit_status => $run->exit_code,
