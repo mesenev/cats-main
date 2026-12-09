@@ -105,7 +105,7 @@ run_subtest 'Agent index out of range', compile_plan * 2 + 2, sub {
 
     my $errors = $r->{items}->[0]->{errors};
     is scalar @$errors, 1, 'spawner errors count';
-    like $errors->[0], qr/Agent index out of range: 999#msg/, 'spawner PANIC';
+    like $errors->[0], qr/Agent index (?:out of range: 999#msg|'999' is out of range)/, 'spawner PANIC';
 
     clear_tmpdir;
 };

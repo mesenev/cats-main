@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<judge>
+  <include file="config/main.xml"/>
+  <de code="3" compile_precompile="#perl inc.pl %full_name"/>
+</judge>

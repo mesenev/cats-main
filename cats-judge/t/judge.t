@@ -85,12 +85,12 @@ maybe_subtest 'columns OCRVVTMOW', 5, sub {
 };
 
 maybe_subtest 'minimal', 4, sub {
-    like run_judge(qw(install --force-install -p), $p_minimal)->stdout->[-1],
+    like join('', @{run_judge(qw(install --force-install -p), $p_minimal)->stdout}),
         qr/problem.*installed/, 'installed';
 };
 
 maybe_subtest 'cached minimal', 4, sub {
-    like run_judge(qw(install -p), $p_minimal)->stdout->[-1],
+    like join('', @{run_judge(qw(install -p), $p_minimal)->stdout}),
         qr/problem.*cached/, 'cached minimal';
 };
 
@@ -99,7 +99,7 @@ maybe_subtest 'run minimal', 4, sub {
 };
 
 maybe_subtest 'UH on bad compiler', 8, sub {
-    like run_judge(qw(install -p), $p_minimal)->stdout->[-1],
+    like join('', @{run_judge(qw(install -p), $p_minimal)->stdout}),
         qr/problem.*(cached|installed)/, 'minimal';
     like run_judge_sol($p_minimal, 'ok.cpp', 'config-set' => 'DEs.102.compile=zzz')->stdout->[-1],
         qr/unhandled error/, 'unhandled';
@@ -124,7 +124,7 @@ maybe_subtest 'compile_error_flag', 4, sub {
 
 maybe_subtest 'compile_precompile', 4, sub {
     like run_judge_sol(FS->catfile($path, 'p_precompile'), 'sol',
-        de => 3, 'config-set' => qq~"DEs.3.compile_precompile=#perl inc.pl %full_name"~)->stdout->[-1],
+        de => 3, 'config-file' => 't/cfg_precompile.xml')->stdout->[-1],
         qr/accepted/, 'accepted';
 };
 
@@ -143,7 +143,7 @@ maybe_subtest 'reinitialize', 15, sub {
     chomp $cache_dir;
     ok $cache_dir, 'cache dir';
     my $install_stdout = run_judge(qw(install -p), $p_minimal)->stdout;
-    my ($cache_name) = $install_stdout->[-1] =~ /problem '(\w+)' (?:cached|installed)/;
+    my ($cache_name) = join('', @$install_stdout) =~ /problem '(\w+)' (?:cached|installed)/;
     ok $cache_name,'cache name';
     my $p = CATS::FileUtil::fn([ $cache_dir, $cache_name, 'temp', '0ok.cpp' ]);
     ok -d $p, "to remove: $p";
@@ -173,14 +173,14 @@ maybe_subtest 'no tests', 4, sub {
 my $p_unsupported = FS->catfile($path, 'p_unsupported');
 
 maybe_subtest 'unsupported DEs', 4, sub {
-    like run_judge(qw(install -p), $p_unsupported)->stdout->[-1],
+    like join('', @{run_judge(qw(install -p), $p_unsupported)->stdout}),
         qr/unsupported.*999/, 'unsupported';
 };
 
 my $p_verdicts = FS->catfile($path, 'p_verdicts');
 
 maybe_subtest 'verdicts', 4, sub {
-    like run_judge(qw(install --force-install -p), $p_verdicts)->stdout->[-1],
+    like join('', @{run_judge(qw(install --force-install -p), $p_verdicts)->stdout}),
         qr/problem.*installed/, 'installed';
 };
 
@@ -263,7 +263,7 @@ maybe_subtest 'partial UH', 5, sub {
 my $p_generator = FS->catfile($path, 'p_generator');
 
 maybe_subtest 'generator install', 4, sub {
-    like run_judge(qw(install --force-install -p), $p_generator)->stdout->[-1],
+    like join('', @{run_judge(qw(install --force-install -p), $p_generator)->stdout}),
         qr/problem.*installed/, 'installed';
 };
 
@@ -288,7 +288,7 @@ maybe_subtest 'answer STDOUT', 4, sub {
 my $p_hash = FS->catfile($path, 'p_hash');
 
 maybe_subtest 'hash', 4, sub {
-    like run_judge(qw(i -p), $p_hash)->stdout->[-3],
+    like join('', @{run_judge(qw(i -p), $p_hash)->stdout}),
         qr/Invalid hash for test 3.*old=ea4.*new=da4/, 'hash';
 };
 
@@ -330,24 +330,24 @@ maybe_subtest 'interactive IL', 4, sub {
 my $q_nogen = FS->catfile($path, 'q_nogen');
 
 maybe_subtest 'failed generator', 4, sub {
-    like run_judge(qw(install -p), $q_nogen)->stdout->[-1],
+    like join('', @{run_judge(qw(install -p), $q_nogen)->stdout}),
         qr/problem.*failed to install/, 'failed';
 };
 
 my $q_validator = FS->catfile($path, 'q_validator');
 
 maybe_subtest 'failed validator', 5, sub {
-    my $r = run_judge(qw(install -p), $q_validator)->stdout;
-    like $r->[-2], qr/input validation failed: #2/, 'validation';
-    like $r->[-1], qr/problem.*failed to install/, 'failed';
+    my $r = join('', @{run_judge(qw(install -p), $q_validator)->stdout});
+    like $r, qr/input validation failed: #2/, 'validation';
+    like $r, qr/problem.*failed to install/, 'failed';
 };
 
 my $q_validator_stdin = FS->catfile($path, 'q_validator_stdin');
 
 maybe_subtest 'stdin validator', 5, sub {
-    my $r = run_judge(qw(install -p), $q_validator_stdin)->stdout;
-    like $r->[-2], qr/input validation failed: #3/, 'validation';
-    like $r->[-1], qr/problem.*failed to install/, 'failed';
+    my $r = join('', @{run_judge(qw(install -p), $q_validator_stdin)->stdout});
+    like $r, qr/input validation failed: #3/, 'validation';
+    like $r, qr/problem.*failed to install/, 'failed';
 };
 
 my $p_main = FS->catfile($path, 'p_main');

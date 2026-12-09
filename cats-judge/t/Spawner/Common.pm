@@ -19,6 +19,7 @@ use lib FS->catdir($root, 'lib', 'cats-problem');
 
 use CATS::FileUtil;
 use CATS::Judge::Config;
+use CATS::Judge::ConfigFile;
 use CATS::Loggers;
 use CATS::Spawner::Builtin;
 use CATS::Spawner::Const ':all';
@@ -66,7 +67,7 @@ our $fu = CATS::FileUtil->new({ logger => CATS::Logger::Die->new });
 our $perl = $fu->quote_fn($^X);
 our $sp = FS->catdir($root, CATS::Spawner::Platform::get_path);
 
-$cfg->load(file => 'config.xml');
+$cfg->load(file => $CATS::Judge::ConfigFile::main);
 
 our ($gcc, @gcc_opts) = split ' ', $cfg->defines->{'#gnu_cpp'};
 
