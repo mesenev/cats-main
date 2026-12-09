@@ -151,6 +151,7 @@ sub _on_start {
     elsif ($el eq 'code' && $atts{language}) {
         $has_static_highlight = 1;
     }
+    $atts{nonce} = $t->param('nonce') if lc($el) eq 'script';
 
     process_text;
     ++$verbatim_depth if $verbatim_tags->{lc($el)};
@@ -193,6 +194,7 @@ sub _parse {
     my ($xml_patch) = @_;
     my $parser = XML::Parser::Expat->new;
 
+    $text_span = '';
     $html_code = '';
 
     $parser->setHandlers(Start => \&_on_start, End => \&_on_end, Char => \&_on_char);
