@@ -57,6 +57,8 @@ allowed.
   credentials. The shared `.env` is supplied to the main and database services only.
 - The log collector reads `Config-main.pm` for `pg_dump`. Recreate containers after
   changing `env_file`; a plain restart does not reload environment files.
+- Keep `Config-main.pm` readable by Apache through its `www-data` read ACL rather than
+  making it world-readable. `Config-judge.pm` is group-readable by `www-data` on Venus.
 
 ### thesun / d948 development host
 
