@@ -3,7 +3,7 @@ use warnings;
 
 use File::Spec;
 use FindBin;
-use Test::More tests => 24;
+use Test::More tests => 31;
 use Test::Exception;
 
 use lib File::Spec->catdir($FindBin::Bin, '..');
@@ -45,6 +45,10 @@ sub sfn { my $x = $_[0]; sanitize_file_name($x); $x; }
 {
 is sfn('a:\b.txt'), 'axxb.txt', 'sanitize_file_name 1';
 is sfn('пример 1'), 'xxxxxxxxxxxxx1', 'sanitize_file_name 2';
+is sfn('$POSTGRES_PASSWORD.cpp'), 'xPOSTGRES_PASSWORD.cpp', 'sanitize_file_name variable';
+for my $name ('${HOME}.cpp', '$(id).cpp', '`id`.cpp', 'a;b.cpp', 'a b.cpp', 'a"b.cpp') {
+    like sfn($name), qr/\A[_a-zA-Z0-9.\-]+\z/, "sanitize_file_name $name";
+}
 }
 
 {

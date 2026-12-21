@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 53;
+use Test::More tests => 54;
 
 use File::Spec;
 
@@ -96,6 +96,14 @@ maybe_subtest 'cached minimal', 4, sub {
 
 maybe_subtest 'run minimal', 4, sub {
     like run_judge_sol($p_minimal, 'ok.cpp')->stdout->[-1], qr/accepted/, 'accepted';
+};
+
+maybe_subtest 'filename sanitization', 5, sub {
+    local $ENV{POSTGRES_PASSWORD} = 'filename-expansion-sentinel';
+    my $r = run_judge_sol($p_minimal, '$POSTGRES_PASSWORD.cpp');
+    my $output = join '', @{$r->stdout};
+    like $r->stdout->[-1], qr/accepted/, 'accepted';
+    unlike $output, qr/filename-expansion-sentinel/, 'environment is not expanded';
 };
 
 maybe_subtest 'UH on bad compiler', 8, sub {

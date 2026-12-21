@@ -1091,7 +1091,11 @@ sub test_solution {
     }
 
     my ($is_group_req, @run_requests) = get_run_reqs($r);
-    set_name_parts($_) for @run_requests;
+    for my $run_req (@run_requests) {
+        my $orig_name = $run_req->{fname};
+        sanitize_file_name($run_req->{fname}) and log_msg("renamed from '$orig_name'\n");
+        set_name_parts($run_req);
+    }
     delete_req_details($r, $is_group_req, @run_requests) or return
         if $r->{type} == $cats::job_type_submission;
 
@@ -1272,9 +1276,6 @@ sub set_verdict {
 
 sub test_problem {
     my ($r, $problem) = @_;
-
-    my $orig_name = $r->{fname};
-    sanitize_file_name($r->{fname}) and log_msg("renamed from '$orig_name'\n");
 
     my $state;
     eval {
