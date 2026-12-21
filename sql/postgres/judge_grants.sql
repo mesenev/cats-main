@@ -3,7 +3,7 @@ REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM cats_judge;
 REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public FROM cats_judge;
 REVOKE CREATE ON SCHEMA public FROM cats_judge;
 
-GRANT CONNECT ON DATABASE cats TO cats_judge;
+SELECT format('GRANT CONNECT ON DATABASE %I TO cats_judge', current_database()) \gexec
 GRANT USAGE ON SCHEMA public TO cats_judge;
 
 GRANT SELECT (id, login, sid) ON TABLE public.accounts TO cats_judge;
