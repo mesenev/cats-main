@@ -9,7 +9,7 @@ services:
         source: ./
         target: /app
       - type: bind
-        source: ~/Config-judge.pm
+        source: ~/Config-main.pm
         target: /app/cgi-bin/cats-problem/CATS/Config.pm
       - v-main-apache-log:/var/log/apache2
     env_file:
@@ -57,7 +57,7 @@ services:
       context: ./dockerfiles
       dockerfile: cats-judge.dockerfile
     env_file:
-      - .env
+      - judge.env
     volumes:
       - type: bind
         source: ./cats-judge
